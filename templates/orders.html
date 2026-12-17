@@ -5,12 +5,11 @@
         <h3 class="fw-bold mb-1">Заказы и проекты</h3>
         <p class="text-muted small mb-0">Контроль статусов, бюджетов и сроков сдачи</p>
     </div>
-    <a href="{{ url_for('export_report', status=status_filter, date_from=date_from, date_to=date_to) }}" class="btn btn-outline-success btn-sm px-3 py-2 rounded-3">
+    <a href="{{ url_for('orders.export_report', status=status_filter, date_from=date_from, date_to=date_to) }}" class="btn btn-outline-success btn-sm px-3 py-2 rounded-3">
         <i class="bi bi-file-earmark-spreadsheet me-1"></i> Выгрузить выборку (.xlsx)
     </a>
 </div>
 
-<!-- Фильтры -->
 <div class="card-modern p-3 mb-3">
     <form method="get" class="row g-2 align-items-center">
         <div class="col-md-3">
@@ -35,12 +34,11 @@
         </div>
         <div class="col-md-3 d-flex gap-2">
             <button class="btn btn-dark btn-sm flex-grow-1">Фильтровать</button>
-            <a href="{{ url_for('orders') }}" class="btn btn-outline-secondary btn-sm">Сброс</a>
+            <a href="{{ url_for('orders.orders') }}" class="btn btn-outline-secondary btn-sm">Сброс</a>
         </div>
     </form>
 </div>
 
-<!-- Новый заказ -->
 <div class="card-modern p-3 mb-4 bg-white">
     <form method="post" class="row g-2 align-items-center">
         <div class="col-md-3">
@@ -64,14 +62,14 @@
     <div class="table-responsive">
         <table class="table table-modern align-middle mb-0">
             <thead>
-                <tr><th>Проект</th><th>Клиент</th><th>Бюджет</th><th>Дедлайн</th><th>Статус</th><th class="text-end">Действия</th></tr>
+                <tr><th>Проект</th><th>Клиент</th><th>Бюджет</th><th>Дедлайн</th><th class="col-status">Статус</th><th class="text-end">Действия</th></tr>
             </thead>
             <tbody>
             {% for o in orders %}
                 <tr>
                     <td>
                         <div class="fw-semibold">{{ o.title }}</div>
-                        <div class="text-muted" style="font-size: 0.75rem;">Заказ #{{ o.id }}</div>
+                        <div class="text-muted text-meta">Заказ #{{ o.id }}</div>
                     </td>
                     <td class="text-muted">{{ o.client_name }}</td>
                     <td class="fw-semibold">{{ "{:,.0f}".format(o.amount).replace(",", " ") }} ₽</td>
@@ -82,9 +80,9 @@
                             <span class="text-muted">—</span>
                         {% endif %}
                     </td>
-                    <td style="width: 175px;">
-                        <form method="post" action="{{ url_for('update_order_status', order_id=o.id) }}">
-                            <select name="status" class="form-select form-select-sm fw-medium" onchange="this.form.submit()">
+                    <td>
+                        <form method="post" action="{{ url_for('orders.update_order_status', order_id=o.id) }}">
+                            <select name="status" class="form-select form-select-sm fw-medium" data-auto-submit>
                                 {% for s in statuses %}
                                 <option value="{{ s }}" {% if o.status == s %}selected{% endif %}>{{ s }}</option>
                                 {% endfor %}
@@ -92,64 +90,16 @@
                         </form>
                     </td>
                     <td class="text-end text-nowrap">
-                        <button class="btn btn-light btn-sm border" data-bs-toggle="modal" data-bs-target="#editOrder{{ o.id }}" title="Редактировать">
+                        <button type="button" class="btn btn-light btn-sm border" data-bs-toggle="modal" data-bs-target="#editOrder{{ o.id }}" title="Редактировать">
                             <i class="bi bi-pencil text-primary"></i>
                         </button>
                         {% if session.get('role') == 'admin' %}
-                        <form method="post" action="{{ url_for('delete_order', order_id=o.id) }}" class="d-inline" onsubmit="return confirm('Удалить заказ?')">
-                            <button class="btn btn-light btn-sm border" title="Удалить">
-                                <i class="bi bi-trash text-danger"></i>
-                            </button>
+                        <form method="post" action="{{ url_for('orders.delete_order', order_id=o.id) }}" class="d-inline" data-confirm="Удалить заказ?">
+                            <button type="submit" class="btn btn-light btn-sm border" title="Удалить"><i class="bi bi-trash text-danger"></i></button>
                         </form>
                         {% endif %}
                     </td>
                 </tr>
-
-                <!-- Модальное окно редактирования -->
-                <div class="modal fade" id="editOrder{{ o.id }}" tabindex="-1">
-                    <div class="modal-dialog modal-dialog-centered">
-                        <form method="post" action="{{ url_for('edit_order', order_id=o.id) }}" class="modal-content border-0 shadow rounded-4">
-                            <div class="modal-header border-bottom-0 pb-0">
-                                <h5 class="modal-title fw-bold">Редактировать заказ #{{ o.id }}</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                            </div>
-                            <div class="modal-body">
-                                <div class="mb-3">
-                                    <label class="form-label small fw-medium">Клиент *</label>
-                                    <select name="client_id" class="form-select" required>
-                                        {% for c in clients %}
-                                        <option value="{{ c.id }}" {% if c.id == o.client_id %}selected{% endif %}>{{ c.name }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-medium">Название проекта *</label>
-                                    <input type="text" name="title" value="{{ o.title }}" class="form-control" required>
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-medium">Бюджет ₽</label>
-                                    <input type="number" name="amount" value="{{ o.amount }}" step="100" class="form-control">
-                                </div>
-                                <div class="mb-3">
-                                    <label class="form-label small fw-medium">Статус</label>
-                                    <select name="status" class="form-select">
-                                        {% for s in statuses %}
-                                        <option value="{{ s }}" {% if o.status == s %}selected{% endif %}>{{ s }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-                                <div class="mb-2">
-                                    <label class="form-label small fw-medium">Дедлайн</label>
-                                    <input type="date" name="deadline" value="{{ o.deadline or '' }}" class="form-control">
-                                </div>
-                            </div>
-                            <div class="modal-footer border-top-0 pt-0">
-                                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Отмена</button>
-                                <button type="submit" class="btn btn-primary-modern px-4">Сохранить</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
             {% else %}
                 <tr><td colspan="6" class="text-center text-muted py-5">Заказы не найдены</td></tr>
             {% endfor %}
@@ -157,4 +107,52 @@
         </table>
     </div>
 </div>
+
+<!-- Модальные окна вынесены за пределы таблицы -->
+{% for o in orders %}
+<div class="modal fade" id="editOrder{{ o.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="post" action="{{ url_for('orders.edit_order', order_id=o.id) }}" class="modal-content border-0 shadow rounded-4">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Редактировать заказ #{{ o.id }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-medium">Клиент *</label>
+                    <select name="client_id" class="form-select" required>
+                        {% for c in clients %}
+                        <option value="{{ c.id }}" {% if c.id == o.client_id %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-medium">Название проекта *</label>
+                    <input type="text" name="title" value="{{ o.title }}" class="form-control" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-medium">Бюджет ₽</label>
+                    <input type="number" name="amount" value="{{ o.amount }}" step="100" class="form-control">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-medium">Статус</label>
+                    <select name="status" class="form-select">
+                        {% for s in statuses %}
+                        <option value="{{ s }}" {% if o.status == s %}selected{% endif %}>{{ s }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-medium">Дедлайн</label>
+                    <input type="date" name="deadline" value="{{ o.deadline or '' }}" class="form-control">
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Отмена</button>
+                <button type="submit" class="btn btn-primary-modern px-4">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
 {% endblock %}
